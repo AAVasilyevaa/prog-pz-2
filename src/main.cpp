@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
+#include <utility>
 
 int main() {
     DynamicArray<int> a(3);
@@ -131,4 +132,40 @@ int main() {
         cout << ' ' << x;
     }
     cout << '\n';
+
+    cout << "\nPart 5\n";
+    DynamicArray<int> assigned(1);
+    DynamicArray<int> second(0);
+    assigned = second = a;
+    assigned[0] = 99;
+    cout << "After chained copy assignment and editing one copy: "
+         << assigned << ", " << second << ", original: " << a << '\n';
+
+    const DynamicArray<int>& sameAssigned = assigned;
+    assigned = sameAssigned;
+    cout << "After copy self-assignment: " << assigned << '\n';
+
+    DynamicArray<int> moved(1);
+    const int* secondBuffer = second.begin();
+    moved = std::move(second);
+    cout << "After move assignment: " << moved
+         << ", reused buffer: " << (moved.begin() == secondBuffer)
+         << ", source size: " << second.size() << '\n';
+
+    DynamicArray<int>& sameMoved = moved;
+    moved = std::move(sameMoved);
+    cout << "After move self-assignment: " << moved << '\n';
+
+    const auto showByValue = [](DynamicArray<int> array, const int* sourceBuffer) {
+        cout << "Received by value: " << array
+             << ", reused buffer: " << (array.begin() == sourceBuffer) << '\n';
+    };
+
+    const int* sourceBuffer = moved.begin();
+    cout << "Before passing by copy: " << moved << '\n';
+    showByValue(moved, sourceBuffer);
+    cout << "After passing by copy: " << moved << ", size: " << moved.size() << '\n';
+    cout << "Before passing by move: " << moved << '\n';
+    showByValue(std::move(moved), sourceBuffer);
+    cout << "After passing by move: " << moved << ", size: " << moved.size() << '\n';
 }

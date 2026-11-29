@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <type_traits>
 #include <typeinfo>
+#include <utility>
 
 using namespace std;
 
@@ -63,7 +64,26 @@ public:
         data_ = next.release();
     }
 
-    DynamicArray& operator=(const DynamicArray& other) = delete;
+    DynamicArray& operator=(const DynamicArray& other) {
+        if (this != &other) {
+            DynamicArray copy(other);
+            std::swap(data_, copy.data_);
+            std::swap(size_, copy.size_);
+        }
+        return *this;
+    }
+
+    DynamicArray(DynamicArray&& other) noexcept
+        : data_(std::exchange(other.data_, nullptr)), size_(std::exchange(other.size_, 0)) {}
+
+    DynamicArray& operator=(DynamicArray&& other) noexcept {
+        if (this != &other) {
+            delete[] data_;
+            data_ = std::exchange(other.data_, nullptr);
+            size_ = std::exchange(other.size_, 0);
+        }
+        return *this;
+    }
 
     ~DynamicArray() {
         delete[] data_;
