@@ -1,0 +1,25 @@
+name: Sanitizers
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizers:
+    runs-on: ubuntu-latest
+    env:
+      ASAN_OPTIONS: detect_leaks=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with AddressSanitizer and LeakSanitizer
+        run: |
+          flags=(-std=c++17 -Wall -Wextra -pedantic -Werror -g -fno-omit-frame-pointer -fsanitize=address,leak)
+          g++ "${flags[@]}" src/main.cpp -o main_asan
+          g++ "${flags[@]}" -Iinclude tests/rule_of_five.cpp -o rule_of_five_asan
+      - name: Run the demonstration and tests
+        run: |
+          ./main_asan
+          ./rule_of_five_asan
