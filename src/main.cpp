@@ -87,4 +87,48 @@ int main() {
     } catch (const bad_typeid& error) {
         cout << "Caught bad_typeid for non-numeric distance: " << error.what() << '\n';
     }
+
+    cout << "\nPart 4\n";
+    a[0] = 15;
+    a[1] = a[0];
+    const DynamicArray<int>& constA = a;
+    cout << "a[0] = " << a[0] << ", const a[1] = " << constA[1] << '\n';
+
+    try {
+        a[a.size()] = 0;
+    } catch (const out_of_range& error) {
+        cout << "Caught out_of_range from operator[]: " << error.what() << '\n';
+    }
+
+    try {
+        a[0] = 101;
+    } catch (const invalid_argument& error) {
+        cout << "Caught invalid_argument from operator[]: " << error.what() << '\n';
+    }
+
+    DynamicArray<int> same(a);
+    cout << boolalpha;
+    cout << "a == same: " << (a == same) << '\n';
+    cout << "a != c: " << (a != c) << '\n';
+    cout << "a != b: " << (a != b) << '\n';
+
+    a += b;
+    cout << "a += b: " << a << ", size: " << a.size() << '\n';
+    a -= b;
+    cout << "a -= b: " << a << ", size: " << a.size() << '\n';
+    a += 5;
+    cout << "a += 5: " << a << '\n';
+    a -= 2;
+    cout << "a -= 2: " << a << '\n';
+
+    for (auto& x : a) {
+        ++x;
+    }
+    cout << "a after mutable iteration: " << a << '\n';
+
+    cout << "Const iteration:";
+    for (const auto& x : constA) {
+        cout << ' ' << x;
+    }
+    cout << '\n';
 }
