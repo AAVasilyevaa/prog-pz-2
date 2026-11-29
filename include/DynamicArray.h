@@ -16,6 +16,38 @@ using namespace std;
 template <typename T>
 class DynamicArray {
 public:
+    class Reference {
+    public:
+        Reference(const Reference&) = default;
+
+        Reference& operator=(const T& value) {
+            array_.set(index_, value);
+            return *this;
+        }
+
+        template <typename Value, enable_if_t<is_integral_v<T> && is_integral_v<Value> && !is_same_v<T, Value>, int> = 0>
+        Reference& operator=(Value value) {
+            validateValue(value);
+            return *this = static_cast<T>(value);
+        }
+
+        Reference& operator=(const Reference& other) {
+            return *this = other.array_.get(other.index_);
+        }
+
+        operator const T&() const {
+            return array_.get(index_);
+        }
+
+    private:
+        friend class DynamicArray;
+
+        Reference(DynamicArray& array, size_t index) : array_(array), index_(index) {}
+
+        DynamicArray& array_;
+        size_t index_;
+    };
+
     explicit DynamicArray(size_t size) : data_(nullptr), size_(size) {
         if (size > numeric_limits<size_t>::max() / sizeof(T)) {
             throw bad_alloc();
@@ -42,18 +74,55 @@ public:
     }
 
     void set(size_t index, const T& value) {
-        if (index >= size_) {
-            throw out_of_range("Index is out of range");
-        }
+        checkIndex(index);
         validateValue(value);
         data_[index] = value;
     }
 
     const T& get(size_t index) const {
-        if (index >= size_) {
-            throw out_of_range("Index is out of range");
-        }
+        checkIndex(index);
         return data_[index];
+    }
+
+    Reference operator[](size_t index) {
+        checkIndex(index);
+        return Reference(*this, index);
+    }
+
+    const T& operator[](size_t index) const {
+        return get(index);
+    }
+
+    bool operator==(const DynamicArray& other) const {
+        if (size_ != other.size_) {
+            return false;
+        }
+        for (size_t i = 0; i < size_; ++i) {
+            if (!(data_[i] == other.data_[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool operator!=(const DynamicArray& other) const {
+        return !(*this == other);
+    }
+
+    T* begin() noexcept {
+        return data_;
+    }
+
+    T* end() noexcept {
+        return size_ == 0 ? data_ : data_ + size_;
+    }
+
+    const T* begin() const noexcept {
+        return data_;
+    }
+
+    const T* end() const noexcept {
+        return size_ == 0 ? data_ : data_ + size_;
     }
 
     void pushBack(const T& value) {
@@ -74,11 +143,27 @@ public:
     }
 
     void add(const DynamicArray& other) {
-        combine(other, false);
+        *this += other;
     }
 
     void sub(const DynamicArray& other) {
-        combine(other, true);
+        *this -= other;
+    }
+
+    DynamicArray& operator+=(const DynamicArray& other) {
+        return combineWithArray(other, false);
+    }
+
+    DynamicArray& operator-=(const DynamicArray& other) {
+        return combineWithArray(other, true);
+    }
+
+    DynamicArray& operator+=(T value) {
+        return combine([value](size_t) -> T { return value; }, false);
+    }
+
+    DynamicArray& operator-=(T value) {
+        return combine([value](size_t) -> T { return value; }, true);
     }
 
     double distance(const DynamicArray& other) const {
@@ -117,13 +202,20 @@ private:
     T* data_;
     size_t size_;
 
-    static void validateValue(const T& value) {
-        if constexpr (is_integral_v<T>) {
-            if constexpr (is_signed_v<T>) {
-                if (value < static_cast<T>(-100) || value > static_cast<T>(100)) {
+    void checkIndex(size_t index) const {
+        if (index >= size_) {
+            throw out_of_range("Index is out of range");
+        }
+    }
+
+    template <typename Value>
+    static void validateValue(const Value& value) {
+        if constexpr (is_integral_v<Value>) {
+            if constexpr (is_signed_v<Value>) {
+                if (value < static_cast<Value>(-100) || value > static_cast<Value>(100)) {
                     throw invalid_argument("Integral values must be in range [-100, 100]");
                 }
-            } else if (value > static_cast<T>(100)) {
+            } else if (value > static_cast<Value>(100)) {
                 throw invalid_argument("Integral values must be in range [-100, 100]");
             }
         } else {
@@ -153,16 +245,23 @@ private:
         }
     }
 
-    void combine(const DynamicArray& other, bool subtract) {
+    DynamicArray& combineWithArray(const DynamicArray& other, bool subtract) {
+        return combine([&other](size_t index) -> T {
+            return index < other.size_ ? other.data_[index] : T{};
+        }, subtract);
+    }
+
+    template <typename RightOperand>
+    DynamicArray& combine(RightOperand rightOperand, bool subtract) {
         if constexpr (is_arithmetic_v<T>) {
             for (size_t i = 0; i < size_; ++i) {
-                const T right = i < other.size_ ? other.data_[i] : T{};
-                checkArithmetic(data_[i], right, subtract);
+                checkArithmetic(data_[i], rightOperand(i), subtract);
             }
             for (size_t i = 0; i < size_; ++i) {
-                const T right = i < other.size_ ? other.data_[i] : T{};
+                const T right = rightOperand(i);
                 data_[i] = subtract ? data_[i] - right : data_[i] + right;
             }
+            return *this;
         } else {
             throw bad_typeid();
         }
